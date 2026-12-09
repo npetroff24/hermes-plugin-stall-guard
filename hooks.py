@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 try:
     from .detect import announces_action, matched_language
@@ -65,23 +66,55 @@ def _max_nudges(ctx) -> int:
 
 
 def _nudge_text(ctx) -> str:
-    text = str(_cfg(ctx, "nudge_text", DEFAULT_NUDGE) or "").strip()
-    return NUDGE_PREFIX + " " + text if text else NUDGE_PREFIX
+    # Явно пустой nudge_text — это «не задано», а не «дожать пустотой»: берём встроенный текст.
+    text = str(_cfg(ctx, "nudge_text", DEFAULT_NUDGE) or "").strip() or DEFAULT_NUDGE
+    return NUDGE_PREFIX + " " + text
+
+
+def _mode(ctx) -> str:
+    mode = str(_cfg(ctx, "mode", "both")).strip().lower()
+    return mode if mode in ("both", "pre_verify", "inject") else "both"
 
 
 class State:
-    """Счётчик подряд идущих дожатий. Один на процесс: хуки зовутся из разных потоков."""
+    """Счётчики подряд идущих дожатий — отдельные для каждой сессии, под локом.
+
+    Раньше это был один счётчик на процесс: тихий ход в сессии B сбрасывал цепочку сессии A
+    и разрешал ей лишний нудж (замечание ревью PR #166911).
+    """
+
+    MAX_SESSIONS = 512
 
     def __init__(self) -> None:
-        self.chain = 0
+        self._lock = threading.Lock()
+        self._chains: dict[str, int] = {}
         self.fired = 0
 
-    def reset(self) -> None:
-        self.chain = 0
+    @staticmethod
+    def key(session_id: str = "", platform: str = "") -> str:
+        return (session_id or "").strip() or f"(no-session:{platform or 'unknown'})"
 
-    def bump(self) -> None:
-        self.chain += 1
-        self.fired += 1
+    def chain(self, key: str) -> int:
+        with self._lock:
+            return self._chains.get(key, 0)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._chains.pop(key, None)
+
+    def bump(self, key: str) -> int:
+        with self._lock:
+            depth = self._chains.get(key, 0) + 1
+            self._chains[key] = depth
+            self.fired += 1
+            if len(self._chains) > self.MAX_SESSIONS:
+                for stale in list(self._chains)[: self.MAX_SESSIONS // 4]:
+                    self._chains.pop(stale, None)
+            return depth
+
+    def clear(self) -> None:
+        with self._lock:
+            self._chains.clear()
 
 
 STATE = State()
@@ -92,6 +125,9 @@ def on_pre_verify(ctx=None, *, final_response: str = "", attempt: int = 0, model
     """pre_verify: продолжить ход, если модель анонсировала действие вместо вызова."""
     try:
         ctx = ctx if ctx is not None else _CTX
+        if _mode(ctx) == "inject":
+            # mode: inject — дожимаем только дополнительным ходом, этот шов выключен
+            return None
         languages = _languages(ctx)
         if attempt >= _max_nudges(ctx):
             return None
@@ -117,17 +153,18 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
     """
     try:
         ctx = ctx if ctx is not None else _CTX
-        mode = str(_cfg(ctx, "mode", "both")).strip().lower()
+        mode = _mode(ctx)
         if mode == "pre_verify":
             return None
         languages = _languages(ctx)
+        key = State.key(session_id, platform)
         if str(user_message or "").strip().startswith(NUDGE_PREFIX):
-            # этот ход уже запущен нашим нуджем — считаем длину цепочки
-            if STATE.chain >= _max_nudges(ctx):
+            # этот ход уже запущен нашим нуджем — считаем длину цепочки этой сессии
+            if STATE.chain(key) >= _max_nudges(ctx):
                 return None
         else:
-            # настоящий ход пользователя — цепочка начинается заново
-            STATE.reset()
+            # настоящий ход пользователя — цепочка ЭТОЙ сессии начинается заново
+            STATE.reset(key)
         if not announces_action(assistant_response, languages):
             return None
         # Ход без инструментов тоже дожимаем: «ок» → «Понял… Сначала посмотрю, как устроен X» —
@@ -137,10 +174,10 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
         if not callable(inject):
             return None
         if inject(_nudge_text(ctx)):
-            STATE.bump()
+            depth = STATE.bump(key)
             logger.info(
                 "stall-guard: injected continue (lang=%s, chain=%d, session=%s, model=%s)",
-                matched_language(assistant_response, languages), STATE.chain, session_id or "?", model or "?",
+                matched_language(assistant_response, languages), depth, session_id or "?", model or "?",
             )
         else:
             logger.debug("stall-guard: host refused the injection (needs allow_gateway_injection)")
@@ -149,7 +186,3 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
         logger.exception("stall-guard: post_llm_call failed open")
         return None
 
-
-def on_session_start(**_):
-    STATE.reset()
-    return None

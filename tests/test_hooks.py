@@ -22,7 +22,7 @@ class FakeCtx:
 
 @pytest.fixture(autouse=True)
 def _fresh(tmp_path):
-    hooks.STATE.reset()
+    hooks.STATE.clear()
     hooks.STATE.fired = 0
     yield
     hooks.init(None)
@@ -109,19 +109,19 @@ def test_post_llm_call_chain_cap():
     hooks.init(ctx)
     nudge = hooks.NUDGE_PREFIX + " continue"
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="сделай",
-                           conversation_history=_history())
-    assert hooks.STATE.chain == 1
+                           conversation_history=_history(), session_id="A")
+    assert hooks.STATE.chain(hooks.State.key("A")) == 1
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
-                           conversation_history=_history())
-    assert len(ctx.injected) == 1        # второй подряд не ставим
+                           conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 1        # второй подряд в этой же сессии не ставим
 
 
 def test_post_llm_call_real_user_turn_resets_chain():
     ctx = FakeCtx({"max_nudges": 1})
     hooks.init(ctx)
-    hooks.STATE.bump()
+    hooks.STATE.bump(hooks.State.key("A"))
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="новая задача",
-                           conversation_history=_history())
+                           conversation_history=_history(), session_id="A")
     assert len(ctx.injected) == 1
 
 
@@ -137,5 +137,51 @@ def test_post_llm_call_survives_host_refusal():
     ctx = FakeCtx(inject_ok=False)
     hooks.init(ctx)
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="x",
-                           conversation_history=_history())
-    assert hooks.STATE.chain == 0
+                           conversation_history=_history(), session_id="A")
+    assert hooks.STATE.chain(hooks.State.key("A")) == 0
+
+
+# ---------------------------------------------------------------- замечания ревью PR #166911
+def test_mode_inject_disables_pre_verify_seam():
+    """Замечание 1: mode=inject должен выключать pre_verify."""
+    hooks.init(FakeCtx({"mode": "inject"}))
+    assert hooks.on_pre_verify(final_response=samples.RU_STALL[0], attempt=0) is None
+
+
+def test_mode_pre_verify_still_works_for_pre_verify():
+    hooks.init(FakeCtx({"mode": "pre_verify"}))
+    assert hooks.on_pre_verify(final_response=samples.RU_STALL[0], attempt=0) is not None
+
+
+def test_chain_is_per_session_not_process_global():
+    """Замечание 2: тихий ход в сессии B не должен продлевать бюджет сессии A."""
+    ctx = FakeCtx({"max_nudges": 1})
+    hooks.init(ctx)
+    nudge = hooks.NUDGE_PREFIX + " continue"
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="задача A",
+                           conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 1
+    # сессия B: обычный ход, нудж не нужен — раньше это сбрасывало счётчик A
+    hooks.on_post_llm_call(assistant_response="Готово.", user_message="привет",
+                           conversation_history=_history(), session_id="B")
+    # теперь A пытается дожать второй раз, уже будучи на нашем нудже
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 1, "сессия A превысила свой лимит"
+    # а у сессии B свой бюджет — её анонс дожимается
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="задача B",
+                           conversation_history=_history(), session_id="B")
+    assert len(ctx.injected) == 2
+
+
+def test_blank_nudge_text_falls_back_to_builtin():
+    """Замечание 3: пустой nudge_text не должен превращать нудж в один префикс."""
+    ctx = FakeCtx({"nudge_text": ""})
+    hooks.init(ctx)
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="x",
+                           conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 1
+    msg = ctx.injected[0]
+    assert msg.startswith(hooks.NUDGE_PREFIX)
+    assert hooks.DEFAULT_NUDGE.strip() in msg
+    assert len(msg) > len(hooks.NUDGE_PREFIX) + 40
