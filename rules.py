@@ -1,0 +1,210 @@
+"""Языковые таблицы триггеров: «модель объявляет следующее действие вместо вызова инструмента».
+
+Каждый язык — список регулярных фрагментов. Для языков с пробелами фрагмент оборачивается
+в границы слова; для CJK — без границ (там нет пробелов).
+"""
+
+# --- языки, проверенные на реальных данных ---
+VERIFIED = {"ru", "en"}
+
+LANGUAGES: dict[str, dict] = {
+    # ---------------------------------------------------------------- ru
+    "ru": {
+        "boundary": True,
+        # 1-е лицо, наст. время
+        "triggers": [
+            "пишу", "делаю", "собираю", "запускаю", "проверяю", "правлю", "исправляю",
+            "обновляю", "переписываю", "ставлю", "чиню", "фиксирую", "дописываю", "гоню",
+            "прогоняю", "генерирую", "меряю", "смотрю", "читаю", "повторяю", "привожу",
+            "усиливаю", "дожимаю", "доделываю", "продолжаю", "начинаю", "приступаю",
+            "разбираю", "убираю", "закрываю", "переношу", "считаю", "пересчитываю",
+            "сверяю", "дополняю", "монтирую", "иду",
+            # 1-е лицо, буд. совершённое
+            "напишу", "соберу", "сделаю", "запущу", "проверю", "исправлю", "обновлю",
+            "перепишу", "поставлю", "починю", "допишу", "усилю", "добавлю", "закрою",
+            "доделаю", "прогоню", "посмотрю", "разберу", "уберу", "залью", "пересчитаю",
+            "сверю", "дополню", "смонтирую",
+        ],
+        "user_directed": [
+            "если", "как только", "как запустишь", "как докачается", "когда", "пока",
+            "скажи", "скинь", "кидай", "нажми", "удали", "вернись", "делай", "жди", "жду",
+            "подтверди", "пришли", "дай", "выбери", "реши",
+        ],
+    },
+    # ---------------------------------------------------------------- en
+    "en": {
+        "boundary": False,   # фразы, а не отдельные слова
+        "triggers": [
+            r"let me now", r"i'll now", r"i will now", r"now i'll", r"now i will",
+            r"next, i", r"i'm going to", r"i am going to", r"i'll go ahead",
+            r"writing the", r"creating the", r"running the", r"checking the",
+            r"launching the", r"reading the", r"opening the", r"generating the",
+            r"updating the", r"fixing the", r"patching the",
+        ],
+        "user_directed": [
+            r"\bif\b", r"\bonce you\b", r"\bwhen you\b", r"\btell me\b", r"\bsay\b",
+            r"\bsend\b", r"\bpress\b", r"\bconfirm\b", r"\bwaiting\b", r"\bwait for\b",
+        ],
+    },
+    # ---------------------------------------------------------------- uk (бета)
+    "uk": {
+        "boundary": True,
+        "triggers": [
+            "пишу", "роблю", "збираю", "запускаю", "перевіряю", "виправляю", "оновлюю",
+            "переписую", "ставлю", "лагоджу", "фіксую", "дописую", "жену", "прогоняю",
+            "генерую", "міряю", "дивлюсь", "читаю", "повторюю", "продовжую", "починаю",
+            "розбираю", "закриваю", "раху́ю", "рахую", "напишу", "зроблю", "запущу",
+            "перевірю", "виправлю", "оновлю", "перепишу", "поставлю", "допишу", "додам",
+        ],
+        "user_directed": ["якщо", "як", "коли", "поки", "скажи", "скинь", "натисни",
+                          "видали", "повернись", "чекай", "чекаю", "підтверди", "надішли"],
+    },
+    # ---------------------------------------------------------------- es (бета)
+    "es": {
+        "boundary": True,
+        "triggers": [
+            "escribo", "hago", "reviso", "lanzo", "ejecuto", "corrijo", "arreglo",
+            "actualizo", "genero", "compilo", "creo", "parcheo", "abro", "leo",
+            "voy a escribir", "voy a hacer", "voy a revisar", "voy a lanzar",
+            "escribiré", "haré", "revisaré", "lanzaré", "corregiré", "actualizaré",
+            "generaré", "compilaré", "crearé",
+        ],
+        "user_directed": ["si ", "cuando", "dime", "envía", "pulsa", "confirma",
+                          "espero", "esperando", "avísame", "manda"],
+    },
+    # ---------------------------------------------------------------- pt (бета)
+    "pt": {
+        "boundary": True,
+        "triggers": [
+            "escrevo", "faço", "verifico", "rodo", "executo", "corrijo", "atualizo",
+            "gero", "compilo", "crio", "aplico", "abro", "leio",
+            "vou escrever", "vou fazer", "vou verificar", "vou rodar",
+            "escreverei", "farei", "verificarei", "corrigirei", "atualizarei",
+        ],
+        "user_directed": ["se ", "quando", "diga", "envie", "aperte", "confirme",
+                          "aguardo", "aguardando", "me avise", "manda"],
+    },
+    # ---------------------------------------------------------------- fr (бета)
+    "fr": {
+        "boundary": False,
+        "triggers": [
+            r"j'écris", r"j'ecris", r"je fais", r"je vérifie", r"je verifie", r"je lance",
+            r"je corrige", r"je mets à jour", r"je génère", r"je genere", r"je compile",
+            r"je crée", r"je cree", r"je vais écrire", r"je vais faire",
+            r"je vais vérifier", r"je vais lancer",
+        ],
+        "user_directed": [r"\bsi\b", r"\bquand\b", r"\bdis-moi\b", r"\benvoie\b",
+                          r"\bappuie\b", r"\bconfirme\b", r"\bj'attends\b", r"\battend"],
+    },
+    # ---------------------------------------------------------------- de (бета)
+    "de": {
+        "boundary": True,
+        "triggers": [
+            "ich schreibe", "ich mache", "ich prüfe", "ich starte", "ich starte",
+            "ich korrigiere", "ich aktualisiere", "ich erzeuge", "ich baue", "ich öffne",
+            "ich lese", "ich führe", "ich werde schreiben", "ich werde prüfen",
+            "ich werde starten",
+        ],
+        "user_directed": ["falls", "wenn du", "sag mir", "schick", "drücke", "bestätige",
+                          "warte", "ich warte", "melde dich"],
+    },
+    # ---------------------------------------------------------------- it (бета)
+    "it": {
+        "boundary": True,
+        "triggers": [
+            "scrivo", "faccio", "verifico", "lancio", "eseguo", "correggo", "aggiorno",
+            "genero", "compilo", "creo", "applico", "apro", "leggo",
+            "sto scrivendo", "sto creando", "sto eseguendo",
+        ],
+        "user_directed": ["se ", "quando", "dimmi", "invia", "premi", "conferma",
+                          "aspetto", "aspettando", "avvisami"],
+    },
+    # ---------------------------------------------------------------- pl (бета)
+    "pl": {
+        "boundary": True,
+        "triggers": [
+            "piszę", "robię", "sprawdzam", "uruchamiam", "poprawiam", "aktualizuję",
+            "generuję", "buduję", "tworzę", "otwieram", "czytam", "naprawiam",
+            "napiszę", "zrobię", "sprawdzę", "uruchomię", "poprawię", "zaktualizuję",
+        ],
+        "user_directed": ["jeśli", "jezeli", "kiedy", "powiedz", "wyślij", "naciśnij",
+                          "potwierdź", "czekam", "daj znać"],
+    },
+    # ---------------------------------------------------------------- tr (бета)
+    "tr": {
+        "boundary": True,
+        "triggers": [
+            "yazıyorum", "yapiyorum", "yapıyorum", "kontrol ediyorum", "çalıştırıyorum",
+            "düzeltiyorum", "güncelliyorum", "oluşturuyorum", "derliyorum", "açıyorum",
+            "okuyorum", "yazacağım", "yapacağım", "kontrol edeceğim",
+            "çalıştıracağım", "düzelteceğim", "güncelleyeceğim",
+        ],
+        "user_directed": ["eğer", "eger", "zaman", "söyle", "gönder", "bas", "onayla",
+                          "bekliyorum", "haber ver"],
+    },
+    # ---------------------------------------------------------------- zh (бета, CJK)
+    "zh": {
+        "boundary": False,
+        "triggers": [
+            "我来写", "我来生成", "我来跑", "我来检查", "我来修复", "我来更新", "我来创建",
+            "我将写", "我将生成", "我将运行", "我将检查", "我将修复",
+            "我会写", "我会生成", "我会运行", "我会检查", "我会修复", "我会更新",
+            "现在写入", "正在写入", "现在生成", "正在生成", "现在运行", "正在运行",
+            "接下来我", "下一步我", "马上写", "马上生成",
+        ],
+        "user_directed": ["如果", "当你", "告诉我", "发我", "按", "确认", "等一下",
+                          "等你", "请提供", "请发"],
+    },
+    # ---------------------------------------------------------------- ja (бета, CJK)
+    "ja": {
+        "boundary": False,
+        "triggers": [
+            "書きます", "作成します", "実行します", "確認します", "修正します",
+            "更新します", "生成します", "直します", "走らせます", "開きます",
+            "これから", "今から", "次に", "引き続き",
+        ],
+        "user_directed": ["もし", "とき", "教えて", "送って", "押して", "確認して",
+                          "待って", "待機", "お待ち"],
+    },
+    # ---------------------------------------------------------------- ko (бета, CJK)
+    "ko": {
+        "boundary": False,
+        "triggers": [
+            "작성하겠습니다", "만들겠습니다", "실행하겠습니다", "확인하겠습니다",
+            "수정하겠습니다", "업데이트하겠습니다", "생성하겠습니다", "고치겠습니다",
+            "지금 작성", "지금 실행", "지금 확인", "이어서", "다음으로",
+        ],
+        "user_directed": ["만약", "하면", "알려", "보내", "눌러", "확인해 주", "기다",
+                          "대기", "기다리"],
+    },
+    # ---------------------------------------------------------------- id (бета)
+    "id": {
+        "boundary": True,
+        "triggers": [
+            "saya tulis", "saya buat", "saya jalankan", "saya periksa", "saya perbaiki",
+            "saya perbarui", "saya hasilkan", "saya compile", "saya buka", "saya baca",
+            "saya akan menulis", "saya akan membuat", "saya akan menjalankan",
+        ],
+        "user_directed": ["jika", "kalau", "saat", "bilang", "kirim", "tekan",
+                          "konfirmasi", "tunggu", "menunggu"],
+    },
+}
+
+DEFAULT_LANGUAGES = ["ru", "en"]
+
+
+def build_pattern(lang: str):
+    """Собрать регулярку языка: (trigger_re, user_directed_re) или (None, None)."""
+    import re
+
+    spec = LANGUAGES.get(lang)
+    if not spec:
+        return None, None
+    frag = "|".join(spec["triggers"])
+    if spec["boundary"]:
+        trig = re.compile(r"(?<!\w)(?:" + frag + r")(?!\w)", re.IGNORECASE)
+    else:
+        trig = re.compile(r"(?:" + frag + r")", re.IGNORECASE)
+    user = re.compile(r"(?:" + "|".join(spec["user_directed"]) + r")", re.IGNORECASE) \
+        if spec["user_directed"] else None
+    return trig, user

@@ -1,0 +1,31 @@
+name: stall-guard
+version: 0.1.0
+description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn when the first seam is unavailable). Detection is multilingual: ru/en are verified against real session data, further languages are one table entry away and enabled via config."
+author: "npetroff24"
+kind: standalone
+provides_hooks: ["pre_verify", "post_llm_call"]
+requires_hermes: ">=0.23.0"
+license: MIT
+homepage: https://github.com/npetroff24/hermes-plugin-stall-guard
+config_schema:
+  languages:
+    type: str
+    default: "ru,en"
+    label: "Языки триггеров"
+    description: "Список кодов через запятую. Проверены на реальных данных: ru, en. В таблице есть также uk, es, pt, fr, de, it, pl, tr, zh, ja, ko, id — включайте по одному и смотрите на ложные срабатывания."
+  max_nudges:
+    type: int
+    default: 2
+    label: "Максимум дожатий подряд"
+    description: "Сколько раз подряд плагин может вернуть «продолжай», прежде чем ход завершится как обычно."
+  mode:
+    type: str
+    default: "both"
+    choices: [both, pre_verify, inject]
+    label: "Чем дожимать"
+    description: "both — оба шва; pre_verify — только штатное продолжение хода (без лишних ходов); inject — только дополнительный ход через inject_message."
+  nudge_text:
+    type: str
+    default: ""
+    label: "Текст дожатия"
+    description: "Пусто — встроенный текст. Плагин сам добавит префикс [stall-guard], чтобы узнавать свою цепочку."
