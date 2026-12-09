@@ -17,7 +17,9 @@ except ImportError:  # flat import (tests, dev)
 
 MAX_CHARS = 400
 _TAIL = 240
-_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+# Граница предложения — только когда после точки идёт заглавная/кавычка. Иначе «vs. именные»,
+# «т.д. и прочее» или REPORT.md рвут последнее предложение и прячут глагол-триггер.
+_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-ZА-ЯЁÀ-ÖØ-ÞΆ-Ϋ\"«„'(])|\n+")
 _cache: dict[str, tuple] = {}
 
 

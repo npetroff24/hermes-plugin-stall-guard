@@ -55,3 +55,24 @@ def test_long_text_is_not_an_announcement():
 def test_empty_and_junk():
     for junk in ("", None, "   ", "ок", "42", "REPORT.md"):
         assert announces_action(junk, ["ru", "en"]) is False
+
+
+# ---------- регрессия: точка внутри сокращения не должна прятать триггер ----------
+PROBLEM = ("Отвечаю по трём вопросам — проверяю страну product-launch в каталоге Hermes и реальную "
+           "механику sitebot (автономера vs. именные адреса), чтобы не повторять ошибку про "
+           "«именной поддомен одной командой».")
+
+
+def test_abbreviation_does_not_hide_the_trigger():
+    assert announces_action(PROBLEM, ["ru", "en"]) is True
+
+
+def test_split_ignores_dots_inside_words_and_abbreviations():
+    assert last_sentence("Тайминги закрыты. Собираю REPORT.md сейчас.") == "Собираю REPORT.md сейчас."
+    assert last_sentence("Смотри a.txt и b.txt. Пишу отчёт.") == "Пишу отчёт."
+    assert last_sentence("Сверил т.д. и т.п. Пишу итог.") == "Пишу итог."
+
+
+def test_lowercase_after_dot_is_not_a_sentence_boundary():
+    # «vs. именные» — не конец предложения, иначе триггер уезжает в предыдущее
+    assert "проверяю" in last_sentence(PROBLEM).lower()
