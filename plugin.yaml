@@ -1,6 +1,6 @@
 name: stall-guard
-version: 0.2.0
-description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn when the first seam is unavailable). Detection is multilingual: 25 language tables ship in the box (ru/en verified against real session data, the rest opt-in via config)."
+version: 0.2.1
+description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn when the first seam is unavailable). 25 language tables ship in the box; ru/en are verified against real session data, the rest are opt-in via config."
 author: "npetroff24"
 kind: standalone
 provides_hooks: ["pre_verify", "post_llm_call"]
@@ -11,21 +11,21 @@ config_schema:
   languages:
     type: str
     default: "ru,en"
-    label: "Языки триггеров"
-    description: "Список кодов через запятую. Проверены на реальных данных: ru, en. В таблице есть также uk, es, pt, fr, de, it, pl, tr, zh, ja, ko, id — включайте по одному и смотрите на ложные срабатывания."
+    label: "Trigger languages"
+    description: "Comma-separated language codes. Verified on real session data: ru, en. The table also ships uk, es, pt, fr, de, it, nl, pl, cs, ro, el, sv, tr, ar, he, fa, hi, vi, th, id, zh, ja, ko — enable them one at a time and watch agent.log for false positives."
   max_nudges:
     type: int
     default: 2
-    label: "Максимум дожатий подряд"
-    description: "Сколько раз подряд плагин может вернуть «продолжай», прежде чем ход завершится как обычно."
+    label: "Max consecutive nudges"
+    description: "How many times in a row this plugin may send 'continue' before the turn ends as usual."
   mode:
     type: str
     default: "both"
     choices: [both, pre_verify, inject]
-    label: "Чем дожимать"
-    description: "both — оба шва; pre_verify — только штатное продолжение хода (без лишних ходов); inject — только дополнительный ход через inject_message."
+    label: "Nudge seam"
+    description: "both — use both seams; pre_verify — only the in-turn continuation (no extra turns); inject — only the extra turn through inject_message."
   nudge_text:
     type: str
     default: ""
-    label: "Текст дожатия"
-    description: "Пусто — встроенный текст. Плагин сам добавит префикс [stall-guard], чтобы узнавать свою цепочку."
+    label: "Nudge text"
+    description: "Empty — the built-in text. The plugin prefixes it with [stall-guard] so it can recognize its own chain."

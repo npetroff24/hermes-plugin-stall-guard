@@ -98,7 +98,7 @@ def on_pre_verify(ctx=None, *, final_response: str = "", attempt: int = 0, model
         if not announces_action(final_response, languages):
             return None
         logger.info(
-            "stall-guard: русский/иной анонс без tool_call (lang=%s, attempt=%d, model=%s) — дожимаю",
+            "stall-guard: narrated next step with no tool call (lang=%s, attempt=%d, model=%s) — nudging",
             matched_language(final_response, languages), attempt, model or "?",
         )
         return {"action": "continue", "message": _nudge_text(ctx)}
@@ -151,11 +151,11 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
         if inject(_nudge_text(ctx)):
             STATE.bump()
             logger.info(
-                "stall-guard: инжект «продолжай» (lang=%s, chain=%d, session=%s, model=%s)",
+                "stall-guard: injected continue (lang=%s, chain=%d, session=%s, model=%s)",
                 matched_language(assistant_response, languages), STATE.chain, session_id or "?", model or "?",
             )
         else:
-            logger.debug("stall-guard: инжект не принят хостом (нужно allow_gateway_injection)")
+            logger.debug("stall-guard: host refused the injection (needs allow_gateway_injection)")
         return None
     except Exception:
         logger.exception("stall-guard: post_llm_call failed open")
