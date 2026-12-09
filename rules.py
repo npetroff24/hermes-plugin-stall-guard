@@ -188,6 +188,123 @@ LANGUAGES: dict[str, dict] = {
         "user_directed": ["jika", "kalau", "saat", "bilang", "kirim", "tekan",
                           "konfirmasi", "tunggu", "menunggu"],
     },
+    # ---------------------------------------------------------------- ar (бета)
+    "ar": {
+        "boundary": True,
+        "triggers": [
+            "أكتب", "سأكتب", "أتحقق", "سأتحقق", "أشغل", "أشغّل", "سأشغل", "أصلح",
+            "أصلحه", "أحدّث", "أحدث", "أنشئ", "أفتح", "أقرأ", "أعيد", "الآن أكتب",
+            "أقوم بالكتابة", "أجري",
+        ],
+        "user_directed": ["إذا", "اذا", "عندما", "قل لي", "أرسل", "اضغط", "أكد",
+                          "أكّد", "أنتظر", "انتظر", "أخبرني"],
+    },
+    # ---------------------------------------------------------------- hi (бета)
+    "hi": {
+        "boundary": True,
+        "triggers": [
+            "लिखता हूँ", "लिखता हूं", "लिख रहा हूँ", "लिख रहा हूं", "लिखूँगा",
+            "जाँच करता हूँ", "जाँच करता हूं", "जाँच करूँगा", "चला रहा हूँ", "चला रहा हूं",
+            "ठीक करता हूँ", "अपडेट करता हूँ", "बना रहा हूँ", "शुरू करता हूँ",
+        ],
+        "user_directed": ["अगर", "जब", "बताओ", "भेजो", "दबाओ", "पुष्टि", "इंतज़ार",
+                          "इंतजार", "मुझे बताएं"],
+    },
+    # ---------------------------------------------------------------- vi (бета)
+    "vi": {
+        "boundary": True,
+        "triggers": [
+            "tôi viết", "tôi sẽ viết", "tôi đang viết", "tôi kiểm tra", "tôi sẽ kiểm tra",
+            "tôi chạy", "tôi sẽ chạy", "tôi sửa", "tôi cập nhật", "tôi tạo",
+            "đang viết", "đang tạo", "đang chạy", "ngay bây giờ",
+        ],
+        "user_directed": ["nếu", "khi", "cho tôi biết", "gửi", "nhấn", "xác nhận",
+                          "chờ", "đang chờ"],
+    },
+    # ---------------------------------------------------------------- th (бета, без пробелов)
+    "th": {
+        "boundary": False,
+        "triggers": [
+            "กำลังเขียน", "กำลังสร้าง", "กำลังรัน", "กำลังตรวจ", "กำลังแก้",
+            "ผมจะเขียน", "ฉันจะเขียน", "จะเขียน", "จะตรวจสอบ", "จะรัน", "จะแก้ไข",
+            "ตอนนี้ผม", "ตอนนี้ฉัน",
+        ],
+        "user_directed": ["ถ้า", "เมื่อ", "บอก", "ส่ง", "กด", "ยืนยัน", "รอ"],
+    },
+    # ---------------------------------------------------------------- nl (бета)
+    "nl": {
+        "boundary": True,
+        "triggers": [
+            "ik schrijf", "ik maak", "ik controleer", "ik start", "ik corrigeer",
+            "ik werk bij", "ik genereer", "ik bouw", "ik open", "ik lees",
+            "ik ga schrijven", "ik ga controleren", "ik ga maken", "nu schrijf",
+        ],
+        "user_directed": ["als", "wanneer", "zeg", "stuur", "druk", "bevestig",
+                          "wacht", "ik wacht"],
+    },
+    # ---------------------------------------------------------------- cs (бета)
+    "cs": {
+        "boundary": True,
+        "triggers": [
+            "píšu", "dělám", "kontroluji", "spouštím", "opravuji", "aktualizuji",
+            "generuji", "vytvářím", "otevírám", "čtu", "napíšu", "udělám",
+            "zkontroluji", "spustím", "opravím",
+        ],
+        "user_directed": ["pokud", "když", "řekni", "pošli", "stiskni", "potvrď",
+                          "čekám", "dej vědět"],
+    },
+    # ---------------------------------------------------------------- ro (бета)
+    "ro": {
+        "boundary": True,
+        "triggers": [
+            "scriu", "fac", "verific", "rulez", "corectez", "actualizez", "generez",
+            "creez", "deschid", "citesc", "voi scrie", "voi verifica", "voi rula",
+            "voi corecta",
+        ],
+        "user_directed": ["dacă", "cand", "când", "spune", "trimite", "apasă",
+                          "confirmă", "aștept", "astept"],
+    },
+    # ---------------------------------------------------------------- el (бета)
+    "el": {
+        "boundary": True,
+        "triggers": [
+            "γράφω", "κάνω", "ελέγχω", "τρέχω", "διορθώνω", "ενημερώνω", "δημιουργώ",
+            "ανοίγω", "διαβάζω", "θα γράψω", "θα ελέγξω", "θα τρέξω", "θα διορθώσω",
+        ],
+        "user_directed": ["αν", "όταν", "πες", "στείλε", "πάτα", "επιβεβαίωσε",
+                          "περιμένω"],
+    },
+    # ---------------------------------------------------------------- he (бета)
+    "he": {
+        "boundary": True,
+        "triggers": [
+            "אני כותב", "אני עושה", "אני בודק", "אני מריץ", "אני מתקן",
+            "אני מעדכן", "אני יוצר", "אני פותח", "אני קורא", "אכתוב", "אבדוק",
+            "אריץ", "אתקן",
+        ],
+        "user_directed": ["אם", "כש", "תגיד", "שלח", "לחץ", "אשר", "מחכה", "אני מחכה"],
+    },
+    # ---------------------------------------------------------------- fa (бета, RTL)
+    "fa": {
+        "boundary": True,
+        "triggers": [
+            "مینویسم", "انجام میدهم", "انجام میدهم", "بررسی میکنم", "اجرا میکنم",
+            "اصلاح میکنم", "بهروز میکنم", "میسازم", "باز میکنم", "میخوانم",
+            "خواهم نوشت", "بررسی خواهم کرد",
+        ],
+        "user_directed": ["اگر", "وقتی", "بگو", "بفرست", "بزن", "تأیید", "منتظر"],
+    },
+    # ---------------------------------------------------------------- sv (бета)
+    "sv": {
+        "boundary": True,
+        "triggers": [
+            "jag skriver", "jag gör", "jag kontrollerar", "jag kör", "jag rättar",
+            "jag uppdaterar", "jag genererar", "jag bygger", "jag öppnar", "jag läser",
+            "jag ska skriva", "jag ska köra",
+        ],
+        "user_directed": ["om", "när", "säg", "skicka", "tryck", "bekräfta",
+                          "väntar", "jag väntar"],
+    },
 }
 
 DEFAULT_LANGUAGES = ["ru", "en"]
@@ -205,6 +322,9 @@ def build_pattern(lang: str):
         trig = re.compile(r"(?<!\w)(?:" + frag + r")(?!\w)", re.IGNORECASE)
     else:
         trig = re.compile(r"(?:" + frag + r")", re.IGNORECASE)
-    user = re.compile(r"(?:" + "|".join(spec["user_directed"]) + r")", re.IGNORECASE) \
-        if spec["user_directed"] else None
-    return trig, user
+    user_body = "|".join(spec["user_directed"])
+    if spec["boundary"]:
+        user = re.compile(r"(?<!\w)(?:" + user_body + r")(?!\w)", re.IGNORECASE)
+    else:
+        user = re.compile(r"(?:" + user_body + r")", re.IGNORECASE)
+    return trig, (user if spec["user_directed"] else None)
