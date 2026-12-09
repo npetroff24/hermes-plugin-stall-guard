@@ -1,6 +1,6 @@
 name: stall-guard
-version: 0.2.3
-description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn when the first seam is unavailable). 25 language tables ship in the box; ru/en are verified against real session data, the rest are opt-in via config."
+version: 0.3.0
+description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn, including turns that ran no tools at all). 25 language tables ship in the box; ru/en are verified against real session data, the rest are opt-in via config."
 author: "npetroff24"
 kind: standalone
 provides_hooks: ["pre_verify", "post_llm_call"]

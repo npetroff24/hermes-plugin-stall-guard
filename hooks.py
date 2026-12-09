@@ -108,18 +108,6 @@ def on_pre_verify(ctx=None, *, final_response: str = "", attempt: int = 0, model
 
 
 # --------------------------------------------------------------------------- seam 2
-def _tool_calls_in_turn(conversation_history) -> int:
-    count = 0
-    for msg in reversed(list(conversation_history or [])):
-        if not isinstance(msg, dict):
-            continue
-        if msg.get("role") == "user":
-            break
-        if msg.get("role") == "assistant" and msg.get("tool_calls"):
-            count += len(msg["tool_calls"])
-    return count
-
-
 def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: str = "",
                      conversation_history=None, session_id: str = "", model: str = "",
                      platform: str = "", **_):
@@ -142,9 +130,9 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
             STATE.reset()
         if not announces_action(assistant_response, languages):
             return None
-        if _tool_calls_in_turn(conversation_history) == 0:
-            # ход вообще без инструментов — это ответ на вопрос, не обрыв
-            return None
+        # Ход без инструментов тоже дожимаем: «ок» → «Понял… Сначала посмотрю, как устроен X» —
+        # это обрыв, а не ответ (реальный случай на jino, 09.12 20:02). Защита от ложных — правило
+        # детектора (глагол 1-го лица в последнем предложении) плюс лимит цепочки.
         inject = getattr(ctx, "inject_message", None) if ctx is not None else None
         if not callable(inject):
             return None

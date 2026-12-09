@@ -84,10 +84,22 @@ def test_post_llm_call_injects_after_tool_work():
     assert len(ctx.injected) == 1 and ctx.injected[0].startswith(hooks.NUDGE_PREFIX)
 
 
-def test_post_llm_call_skips_turn_without_tools():
+def test_post_llm_call_nudges_turn_without_tools():
+    """Реальный случай (jino, 09.12 20:02): «ок» → «Понял… Сначала посмотрю, как устроен X» → стоп."""
     ctx = FakeCtx()
     hooks.init(ctx)
-    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="привет",
+    hooks.on_post_llm_call(
+        assistant_response="Понял: скилл создаёт наши лендинги с именным адресом сам, без тарифа. "
+                           "Сначала посмотрю, как сейчас устроен платный доступ и создание сайтов.",
+        user_message="ок",
+        conversation_history=[{"role": "user", "content": "ок"}])
+    assert len(ctx.injected) == 1
+
+
+def test_post_llm_call_ignores_plain_answer_without_tools():
+    ctx = FakeCtx()
+    hooks.init(ctx)
+    hooks.on_post_llm_call(assistant_response="Готово. Файл лежит в папке.", user_message="привет",
                            conversation_history=[{"role": "user", "content": "привет"}])
     assert ctx.injected == []
 
