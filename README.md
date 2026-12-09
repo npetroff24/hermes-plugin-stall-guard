@@ -1,99 +1,103 @@
 # stall-guard
 
-Плагин для [Hermes Agent](https://github.com/NousResearch/hermes-agent): **дожимает ход, когда модель объявила следующее действие и остановилась.**
+A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin: **keeps a turn going when the model announces its next step and then stops.**
 
 ```
-модель:  «Тайминги закрыты. Собираю REPORT.md сейчас.»   ← ни одного вызова инструмента
-без плагина: ход заканчивается, вы видите «поработал и встал», приходится писать «продолжай»
-с плагином:  Hermes отвечает модели «продолжай», и она делает вызов инструмента
+model:  "Timings are closed. I am writing REPORT.md now."   ← zero tool calls
+without the plugin: the turn ends, the agent looks "done but idle", you have to type "continue"
+with the plugin:    Hermes replies "continue", and the model issues the tool call
 ```
 
-## Зачем
+## Why
 
-Слабые и бесплатные модели регулярно заканчивают ход фразой-анонсом вместо вызова инструмента. Замер на реальной сессии (`muse-ember-1.1-free`, 09.12.2026):
+Weaker and free models routinely end a turn on a narration line instead of a tool call. Measured on a real session (`muse-ember-1.1-free`, 2026-12-09):
 
-| | значение |
+| | value |
 |---|---|
-| ходов, где модель встала на анонсе | **5 из 21** живых реплеев (24 %), сходится с базой (17–18 %) |
-| ответ провайдера при этом | нормальный: `finish_reason=stop`, 36–41 выходной токен, без ошибок и обрывов стрима |
-| ловит встроенный сторож Hermes | **0** — его регулярка только английская (`let me now`, `I will now`) и ломается на точке в имени файла (`REPORT.md`) |
-| нудж «продолжай» превращает в вызов инструмента | **5 из 5** |
+| turns that died on a narration | **5 of 21** live replays (24 %), matching the database estimate (17–18 %) |
+| what the provider returned | a normal completion: `finish_reason=stop`, 36–41 output tokens, no errors, no stream cut |
+| Hermes' built-in stall guard | **0 hits** — its pattern is English-only (`let me now`, `I will now`) and breaks on a dot inside a filename (`REPORT.md`) |
+| the "continue" nudge turning narration into a tool call | **5 of 5** |
 
-То есть механизм в Hermes есть, не хватало распознавания не-английских анонсов.
+The mechanism already exists in Hermes; what was missing is recognising non-English narration.
 
-## Как определяет
+## How it decides
 
-Локальное правило, без моделей, без сети, без отправки текста куда-либо:
+A local rule, no models, no network, nothing leaves the machine:
 
-1. ответ короче 400 символов;
-2. его **последнее предложение** (поэтому точка в `REPORT.md` не мешает) содержит глагол действия в первом лице — «пишу», «собираю», «проверю», «I will now write», «escribo», «作成します»;
-3. ответ не заканчивается вопросом и не содержит обращения к пользователю («скажи», «скинь», «если», «tell me», «dime»).
+1. the reply is shorter than 400 characters;
+2. its **last sentence** (so a dot in `REPORT.md` cannot break the match) contains a first-person action verb — "I will now write", «пишу», «собираю», «escribo», «作成します»;
+3. the reply does not end with a question and contains no instruction to the user ("tell me", "send", "press", «скажи», «скинь», «если»).
 
-## Языки
+## Languages
 
-| статус | языки |
+| status | languages |
 |---|---|
-| **проверены на реальных данных** (26 живых и исторических анонсов + 29 настоящих ответов) | `ru`, `en` |
-| бета: таблица и смоук-тесты есть, по умолчанию выключены | `uk`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `pl`, `cs`, `ro`, `el`, `sv`, `tr`, `ar`, `he`, `fa`, `hi`, `vi`, `th`, `id`, `zh`, `ja`, `ko` |
+| **verified against real session data** (26 live and historical narrations + 29 genuine answers) | `ru`, `en` |
+| beta: table and smoke tests ship, disabled by default | `uk`, `es`, `pt`, `fr`, `de`, `it`, `nl`, `pl`, `cs`, `ro`, `el`, `sv`, `tr`, `ar`, `he`, `fa`, `hi`, `vi`, `th`, `id`, `zh`, `ja`, `ko` |
 
-Итого **25 языков** в таблице, включены по умолчанию только проверенные: `languages: ru,en`. Бета-языки проверены только на смоук-примерах из тестов — включайте по одному и смотрите на ложные срабатывания в `agent.log`. Язык добавляется одним блоком в `rules.py`: список триггеров + список обращений к пользователю.
+**25 language tables** in total; only the verified pair is enabled out of the box (`languages: ru,en`). Beta languages are validated on the smoke examples in the test suite only — enable them one at a time and watch `agent.log` for false positives. Adding a language is one block in `rules.py`: a trigger list plus a list of user-directed words.
 
-## Настройки
+## Settings
 
-| ключ | по умолчанию | смысл |
+| key | default | meaning |
 |---|---|---|
-| `languages` | `ru,en` | коды языков через запятую |
-| `max_nudges` | `2` | сколько раз подряд можно дожать один ход |
-| `mode` | `both` | `both` / `pre_verify` / `inject` — каким швом дожимать |
-| `nudge_text` | встроенный | свой текст дожатия (префикс `[stall-guard]` добавляется сам) |
+| `languages` | `ru,en` | comma-separated language codes |
+| `max_nudges` | `2` | how many consecutive nudges one turn may receive |
+| `mode` | `both` | `both` / `pre_verify` / `inject` — which seam to use |
+| `nudge_text` | built-in | custom nudge text (the `[stall-guard]` prefix is added automatically) |
 
-## Как дожимает (два шва, оба поддерживаемые)
+## How it nudges (two seams, both supported)
 
-1. **`pre_verify`** — штатный хук Hermes: возвращаем `{"action": "continue", "message": ...}`, ход продолжается. Без сети, без разрешений, без лишних запросов. Ограничение: хук вызывается только в ходах, где агент **правил файлы** — по замерам это 57 % таких обрывов.
-2. **`post_llm_call` + `inject_message`** — добивает остальные ходы: ставит в очередь сообщение «продолжай», агент делает ещё ход. Для gateway/desktop нужно разрешение:
+1. **`pre_verify`** — the sanctioned Hermes hook: return `{"action": "continue", "message": ...}` and the turn continues. No network, no permissions, no extra requests. Limitation: the hook only fires in turns where the agent **edited files** — measured at 57 % of such stalls.
+2. **`post_llm_call` + `inject_message`** — covers the rest: it queues a "continue" message and the agent takes one more turn. On gateway/desktop sessions this needs permission:
 
 ```bash
 hermes config set plugins.entries.stall-guard.allow_gateway_injection true
 ```
 
-Оба пути ограничены `max_nudges`, собственная нудж-строка узнаётся — цепочка не зацикливается.
+Both paths are bounded by `max_nudges`, and the plugin recognises its own nudge line, so a chain cannot loop.
 
-## Установка
+## Install
 
 ```bash
 hermes plugins install npetroff24/hermes-plugin-stall-guard
 hermes plugins enable stall-guard
 ```
 
-Проверить, что сработало: в `~/.hermes/logs/agent.log` появляется `stall-guard: ... анонс без tool_call ... — дожимаю`.
+To check it fired, look for `stall-guard: narrated next step with no tool call` in `~/.hermes/logs/agent.log`.
 
-## Что проверено
+## What is verified
 
-* `hermes plugins validate` — все гейты, включая «register() ran in isolation» и «declared hooks — matches registrations».
-* 93 теста (`pytest tests`): реальные строки из сессий, все бета-языки, лимиты, отказ хоста, битые входы.
-* Широкий корпус из `state.db`: правило срабатывает на 47 из 360 текстовых стопов после результата инструмента и на 17 из 535 обычных ответов — при просмотре 15 из этих 17 тоже оказались настоящими анонсами (реальная доля ложных ≈ 0,4 %).
-* Живой прогон на `muse-ember-1.1-free` (Hermes 0.23, два запуска, задачи с записью файлов):
+* `hermes plugins validate` — every gate, including "register() ran in isolation" and "declared hooks — matches registrations".
+* 93 tests (`pytest tests`): real session strings, all beta languages, nudge caps, host refusal, malformed input.
+* Wide corpus from `state.db`: the rule fires on 47 of 360 text stops after a tool result and on 17 of 535 ordinary answers — on inspection 15 of those 17 were genuine narrations too (real false-positive rate ≈ 0.4 %).
+* Live runs on `muse-ember-1.1-free` (Hermes 1.0.0, two runs, file-writing tasks):
 
-| запуск | нуджей | что было | итог |
+| run | nudges | what happened | result |
 |---|---|---|---|
-| 1 | 1 | «t02.txt создан — проверяю.» → стоп | продолжил, создал все 5 файлов, 20 вызовов, 45 с |
-| 2 | 2 | «b.md записан — проверяю его отдельным вызовом terminal.» → стоп; затем «c.md записан — …» → стоп | продолжил оба раза, создал все 4 файла, 18 вызовов, 34 с |
+| 1 | 1 | "t02.txt is created — checking." → stop | continued, created all 5 files, 20 tool calls, 45 s |
+| 2 | 2 | "b.md written — checking it with a separate terminal call." → stop; then the same for "c.md" | continued both times, created all 4 files, 18 tool calls, 34 s |
 
-В транскрипте такие ходы видно как `finish_reason=verify_hook_continue`.
+Such turns show up in the transcript as `finish_reason=verify_hook_continue`.
 
-## Раскрытие (что плагин делает с вашими данными)
+## Disclosure (what this plugin does with your data)
 
-* **Сеть:** нет ни одного сетевого вызова. Текст хода не покидает машину.
-* **Файлы:** вне своей папки ничего не читает и не пишет; состояние живёт в памяти процесса.
-* **Команды:** ничего не запускает, шелл не использует.
-* **Фоновые процессы:** не создаёт.
-* **Учётные данные:** не читает и не требует.
-* **Поверхности Hermes:** только публичные хуки `pre_verify` и `post_llm_call` (+ `ctx.inject_message` во втором шве). Ядро не патчится, приватные методы не вызываются.
+* **Network:** no network calls at all. Turn text never leaves the machine.
+* **Files:** nothing is read or written outside the plugin's own directory; state lives in process memory.
+* **Commands:** no shell commands are run.
+* **Background processes:** none.
+* **Credentials:** none are read or required.
+* **Hermes surfaces:** public hooks only — `pre_verify` and `post_llm_call` (plus `ctx.inject_message` for the second seam). No core patching, no private methods.
 
-## Чем отличается от `turn-completion-nudge`
+## How it differs from `turn-completion-nudge`
 
-В каталоге есть плагин с той же целью — `turn-completion-nudge` (ether-btc). Он решает задачу **внешней моделью-скорингом**: текст хода уходит на OpenRouter / Amos, по умолчанию выключен (`send_turn_text: false`) и требует ключ. `stall-guard` — локальные языковые таблицы: ноль сетевых вызовов, ноль стоимости за ход, работает офлайн. Это разные компромиссы, а не замена один-в-один.
+The catalog already has a plugin with the same goal — `turn-completion-nudge` (ether-btc). It solves the problem with an **external scoring model**: turn text is sent to OpenRouter / Amos, it is dormant by default (`send_turn_text: false`) and needs an API key. `stall-guard` uses local language tables: zero network calls, zero cost per turn, works offline. These are different trade-offs, not a drop-in replacement.
 
-## Лицензия
+## License
 
 MIT.
+
+---
+
+Русская версия: [README.ru.md](README.ru.md)
