@@ -37,7 +37,7 @@ DEFAULT_NUDGE = (
     "after completing the task.]"
 )
 DEFAULT_LANGUAGES = ("ru", "en")
-DEFAULT_MAX_NUDGES = 2
+DEFAULT_MAX_NUDGES = 5
 
 
 def _cfg(ctx, key: str, default):
@@ -143,6 +143,19 @@ def on_pre_verify(ctx=None, *, final_response: str = "", attempt: int = 0, model
         return None
 
 
+def _tool_calls_in_turn(conversation_history) -> int:
+    """Сколько вызовов инструментов в завершившемся ходе (после последней реплики пользователя)."""
+    count = 0
+    for msg in reversed(list(conversation_history or [])):
+        if not isinstance(msg, dict):
+            continue
+        if msg.get("role") == "user":
+            break
+        if msg.get("role") == "assistant" and msg.get("tool_calls"):
+            count += len(msg["tool_calls"])
+    return count
+
+
 # --------------------------------------------------------------------------- seam 2
 def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: str = "",
                      conversation_history=None, session_id: str = "", model: str = "",
@@ -158,9 +171,22 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
             return None
         languages = _languages(ctx)
         key = State.key(session_id, platform)
-        if str(user_message or "").strip().startswith(NUDGE_PREFIX):
-            # этот ход уже запущен нашим нуджем — считаем длину цепочки этой сессии
+        on_our_nudge = str(user_message or "").strip().startswith(NUDGE_PREFIX)
+        if on_our_nudge:
+            # Ход запущен нашим нуджем. Если он не дал НИ ОДНОГО вызова инструмента —
+            # модель нас игнорирует, дожимать дальше бессмысленно (защита от цикла).
+            if _tool_calls_in_turn(conversation_history) == 0:
+                logger.info(
+                    "stall-guard: nudge produced no tool calls — not nudging again (session=%s)",
+                    session_id or "?",
+                )
+                return None
+            # Иначе работа идёт: держим только общий предел подряд идущих дожатий.
             if STATE.chain(key) >= _max_nudges(ctx):
+                logger.info(
+                    "stall-guard: chain cap reached (%d) — not nudging again (session=%s)",
+                    STATE.chain(key), session_id or "?",
+                )
                 return None
         else:
             # настоящий ход пользователя — цепочка ЭТОЙ сессии начинается заново

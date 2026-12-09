@@ -46,8 +46,8 @@ def test_pre_verify_ignores_answers(text):
 def test_pre_verify_attempt_cap():
     hooks.init(FakeCtx())
     text = samples.RU_STALL[0]
-    assert hooks.on_pre_verify(final_response=text, attempt=1) is not None
-    assert hooks.on_pre_verify(final_response=text, attempt=2) is None
+    assert hooks.on_pre_verify(final_response=text, attempt=4) is not None   # дефолт теперь 5
+    assert hooks.on_pre_verify(final_response=text, attempt=5) is None
 
 
 def test_pre_verify_respects_language_config():
@@ -185,3 +185,29 @@ def test_blank_nudge_text_falls_back_to_builtin():
     assert msg.startswith(hooks.NUDGE_PREFIX)
     assert hooks.DEFAULT_NUDGE.strip() in msg
     assert len(msg) > len(hooks.NUDGE_PREFIX) + 40
+
+
+def test_nudge_without_progress_stops_the_chain():
+    """Нудж, после которого модель не вызвала ни одного инструмента, дальше не дожимаем."""
+    ctx = FakeCtx({"max_nudges": 5})
+    hooks.init(ctx)
+    nudge = hooks.NUDGE_PREFIX + " continue"
+    no_work = [{"role": "user", "content": nudge},
+               {"role": "assistant", "content": "Понял, продолжаю."}]
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=no_work, session_id="A")
+    assert ctx.injected == []
+
+
+def test_nudge_with_progress_keeps_going_until_cap():
+    """Пока каждый нудж даёт работу — дожимаем (кейс jino: 3 нуджа подряд, модель работала)."""
+    ctx = FakeCtx({"max_nudges": 5})
+    hooks.init(ctx)
+    nudge = hooks.NUDGE_PREFIX + " continue"
+    for i in range(5):
+        hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                               conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 5
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=_history(), session_id="A")
+    assert len(ctx.injected) == 5, "превышен предел цепочки"
