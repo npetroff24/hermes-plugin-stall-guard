@@ -43,7 +43,8 @@ A local rule, no models, no network, nothing leaves the machine:
 | key | default | meaning |
 |---|---|---|
 | `languages` | `ru,en` | comma-separated language codes |
-| `max_nudges` | `2` | how many consecutive nudges one turn may receive |
+| `max_nudges` | `5` | absolute cap on consecutive nudges per session chain |
+| `max_idle_nudges` | `2` | how many nudges in a row may produce no tool calls before giving up |
 | `mode` | `both` | `both` / `pre_verify` / `inject` — which seam to use |
 | `nudge_text` | built-in | custom nudge text (the `[stall-guard]` prefix is added automatically) |
 

@@ -119,7 +119,7 @@ def test_post_llm_call_chain_cap():
 def test_post_llm_call_real_user_turn_resets_chain():
     ctx = FakeCtx({"max_nudges": 1})
     hooks.init(ctx)
-    hooks.STATE.bump(hooks.State.key("A"))
+    hooks.STATE.record_sent(hooks.State.key("A"))
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="новая задача",
                            conversation_history=_history(), session_id="A")
     assert len(ctx.injected) == 1
@@ -187,8 +187,8 @@ def test_blank_nudge_text_falls_back_to_builtin():
     assert len(msg) > len(hooks.NUDGE_PREFIX) + 40
 
 
-def test_nudge_without_progress_stops_the_chain():
-    """Нудж, после которого модель не вызвала ни одного инструмента, дальше не дожимаем."""
+def test_one_idle_nudge_is_not_the_end():
+    """Кейс jino 20:28: нудж → снова анонс без тулов → дожимаем ЕЩЁ раз (модель так работает)."""
     ctx = FakeCtx({"max_nudges": 5})
     hooks.init(ctx)
     nudge = hooks.NUDGE_PREFIX + " continue"
@@ -196,15 +196,42 @@ def test_nudge_without_progress_stops_the_chain():
                {"role": "assistant", "content": "Понял, продолжаю."}]
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
                            conversation_history=no_work, session_id="A")
-    assert ctx.injected == []
+    assert len(ctx.injected) == 1, "один холостой нудж не должен останавливать цепочку"
+
+
+def test_two_idle_nudges_in_a_row_stop_the_chain():
+    ctx = FakeCtx({"max_nudges": 5, "max_idle_nudges": 2})
+    hooks.init(ctx)
+    nudge = hooks.NUDGE_PREFIX + " continue"
+    no_work = [{"role": "user", "content": nudge},
+               {"role": "assistant", "content": "Понял, продолжаю."}]
+    for _ in range(2):
+        hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                               conversation_history=no_work, session_id="A")
+    assert len(ctx.injected) == 1
+
+
+def test_progress_resets_the_idle_series():
+    ctx = FakeCtx({"max_nudges": 5, "max_idle_nudges": 2})
+    hooks.init(ctx)
+    nudge = hooks.NUDGE_PREFIX + " continue"
+    no_work = [{"role": "user", "content": nudge},
+               {"role": "assistant", "content": "Понял, продолжаю."}]
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=no_work, session_id="A")     # idle=1
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=_history(), session_id="A")  # работа → idle=0
+    hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
+                           conversation_history=no_work, session_id="A")     # idle=1, ещё можно
+    assert len(ctx.injected) == 3
 
 
 def test_nudge_with_progress_keeps_going_until_cap():
-    """Пока каждый нудж даёт работу — дожимаем (кейс jino: 3 нуджа подряд, модель работала)."""
+    """Пока каждый нудж даёт работу — дожимаем до max_nudges."""
     ctx = FakeCtx({"max_nudges": 5})
     hooks.init(ctx)
     nudge = hooks.NUDGE_PREFIX + " continue"
-    for i in range(5):
+    for _ in range(5):
         hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message=nudge,
                                conversation_history=_history(), session_id="A")
     assert len(ctx.injected) == 5

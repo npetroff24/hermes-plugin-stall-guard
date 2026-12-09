@@ -1,5 +1,5 @@
 name: stall-guard
-version: 0.3.2
+version: 0.3.3
 description: "Keeps a turn going when the model narrates its next step instead of calling the tool ('Собираю REPORT.md сейчас.', 'I will now write REPORT.md.'). Local rule-based detection — no model calls, no network, no egress: the turn text never leaves the machine. Two supported seams: pre_verify (continue the turn where Hermes allows it) and post_llm_call + inject_message (an extra 'continue' turn, including turns that ran no tools at all). 25 language tables ship in the box; ru/en are verified against real session data, the rest are opt-in via config."
 author: "npetroff24"
 kind: standalone
@@ -17,7 +17,12 @@ config_schema:
     type: int
     default: 5
     label: "Max consecutive nudges"
-    description: "Absolute cap on consecutive nudges in one chain (default 5). The chain also stops early when a nudge produced no tool calls at all — that means the model is ignoring it."
+    description: "Absolute cap on consecutive nudges per session chain (default 5)."
+  max_idle_nudges:
+    type: int
+    default: 2
+    label: "Idle nudges before giving up"
+    description: "How many nudges in a row may produce no tool calls at all before the plugin stops. A model that narrates again right after a nudge usually acts on the next one, so 1 would be too strict (default 2, minimum 1)."
   mode:
     type: str
     default: "both"

@@ -38,6 +38,7 @@ DEFAULT_NUDGE = (
 )
 DEFAULT_LANGUAGES = ("ru", "en")
 DEFAULT_MAX_NUDGES = 5
+DEFAULT_MAX_IDLE_NUDGES = 2
 
 
 def _cfg(ctx, key: str, default):
@@ -56,6 +57,13 @@ def _languages(ctx) -> list[str]:
     if isinstance(raw, (list, tuple)):
         return [str(x).strip().lower() for x in raw if str(x).strip()]
     return [p.strip().lower() for p in str(raw).split(",") if p.strip()]
+
+
+def _max_idle_nudges(ctx) -> int:
+    try:
+        return max(1, int(_cfg(ctx, "max_idle_nudges", DEFAULT_MAX_IDLE_NUDGES)))
+    except (TypeError, ValueError):
+        return DEFAULT_MAX_IDLE_NUDGES
 
 
 def _max_nudges(ctx) -> int:
@@ -79,42 +87,59 @@ def _mode(ctx) -> str:
 class State:
     """Счётчики подряд идущих дожатий — отдельные для каждой сессии, под локом.
 
-    Раньше это был один счётчик на процесс: тихий ход в сессии B сбрасывал цепочку сессии A
-    и разрешал ей лишний нудж (замечание ревью PR #166911).
+    ``chain`` — всего дожатий подряд (жёсткий предел ``max_nudges``),
+    ``idle``  — сколько из них подряд не дали ни одного вызова инструментов
+    (предел ``max_idle_nudges``): модель, которая после нуджа снова только рассказывает,
+    обычно действует на следующем — один холостой нудж не повод сдаваться.
     """
 
     MAX_SESSIONS = 512
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._chains: dict[str, int] = {}
+        self._state: dict[str, dict[str, int]] = {}
         self.fired = 0
 
     @staticmethod
     def key(session_id: str = "", platform: str = "") -> str:
         return (session_id or "").strip() or f"(no-session:{platform or 'unknown'})"
 
+    def _slot(self, key: str) -> dict[str, int]:
+        return self._state.setdefault(key, {"chain": 0, "idle": 0})
+
     def chain(self, key: str) -> int:
         with self._lock:
-            return self._chains.get(key, 0)
+            return self._state.get(key, {}).get("chain", 0)
+
+    def idle(self, key: str) -> int:
+        with self._lock:
+            return self._state.get(key, {}).get("idle", 0)
 
     def reset(self, key: str) -> None:
         with self._lock:
-            self._chains.pop(key, None)
+            self._state.pop(key, None)
 
-    def bump(self, key: str) -> int:
+    def record_result(self, key: str, worked: bool) -> int:
+        """Записать, дал ли последний нудж работу; вернуть длину текущей холостой серии."""
         with self._lock:
-            depth = self._chains.get(key, 0) + 1
-            self._chains[key] = depth
+            slot = self._slot(key)
+            slot["idle"] = 0 if worked else slot["idle"] + 1
+            return slot["idle"]
+
+    def record_sent(self, key: str) -> int:
+        """Учесть отправленный нудж; вернуть длину цепочки."""
+        with self._lock:
+            slot = self._slot(key)
+            slot["chain"] += 1
             self.fired += 1
-            if len(self._chains) > self.MAX_SESSIONS:
-                for stale in list(self._chains)[: self.MAX_SESSIONS // 4]:
-                    self._chains.pop(stale, None)
-            return depth
+            if len(self._state) > self.MAX_SESSIONS:
+                for stale in list(self._state)[: self.MAX_SESSIONS // 4]:
+                    self._state.pop(stale, None)
+            return slot["chain"]
 
     def clear(self) -> None:
         with self._lock:
-            self._chains.clear()
+            self._state.clear()
 
 
 STATE = State()
@@ -173,15 +198,14 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
         key = State.key(session_id, platform)
         on_our_nudge = str(user_message or "").strip().startswith(NUDGE_PREFIX)
         if on_our_nudge:
-            # Ход запущен нашим нуджем. Если он не дал НИ ОДНОГО вызова инструмента —
-            # модель нас игнорирует, дожимать дальше бессмысленно (защита от цикла).
-            if _tool_calls_in_turn(conversation_history) == 0:
+            # Ход запущен нашим нуджем: записываем, дал ли он работу.
+            idle = STATE.record_result(key, _tool_calls_in_turn(conversation_history) > 0)
+            if idle >= _max_idle_nudges(ctx):
                 logger.info(
-                    "stall-guard: nudge produced no tool calls — not nudging again (session=%s)",
-                    session_id or "?",
+                    "stall-guard: %d nudge(s) in a row produced no tool calls — not nudging again (session=%s)",
+                    idle, session_id or "?",
                 )
                 return None
-            # Иначе работа идёт: держим только общий предел подряд идущих дожатий.
             if STATE.chain(key) >= _max_nudges(ctx):
                 logger.info(
                     "stall-guard: chain cap reached (%d) — not nudging again (session=%s)",
@@ -200,7 +224,7 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
         if not callable(inject):
             return None
         if inject(_nudge_text(ctx)):
-            depth = STATE.bump(key)
+            depth = STATE.record_sent(key)
             logger.info(
                 "stall-guard: injected continue (lang=%s, chain=%d, session=%s, model=%s)",
                 matched_language(assistant_response, languages), depth, session_id or "?", model or "?",
