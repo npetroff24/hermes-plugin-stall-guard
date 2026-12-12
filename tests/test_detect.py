@@ -76,3 +76,13 @@ def test_split_ignores_dots_inside_words_and_abbreviations():
 def test_lowercase_after_dot_is_not_a_sentence_boundary():
     # «vs. именные» — не конец предложения, иначе триггер уезжает в предыдущее
     assert "проверяю" in last_sentence(PROBLEM).lower()
+
+
+# ---------- trailing clause after : / — : trigger may sit in a later clause ----------
+
+def test_trigger_after_dash_is_detected():
+    assert announces_action("Sigo con X: localizo la referencia y publico el enlace", ["es"]) is True
+
+
+def test_user_directed_in_first_clause_still_vetoes():
+    assert announces_action("Скажи слово — поставлю в фон через curl с докачкой.", ["ru"]) is False
