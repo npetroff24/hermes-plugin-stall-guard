@@ -7,6 +7,17 @@
 # --- языки, проверенные на реальных данных ---
 VERIFIED = {"ru", "en"}
 
+# it: words that are also nouns ("il riavvio", "l'avvio", "un controllo") count as verbs only when no
+# article or articulated preposition stands right before them
+_IT_NOT_AFTER_ARTICLE = "".join(
+    [f"(?<!{a} )" for a in ("il", "lo", "un", "uno", "al", "allo", "del", "dello", "dal", "dallo",
+                            "nel", "nello", "sul", "sullo", "col", "ogni", "nessun", "questo", "quel")]
+    + [f"(?<!{a}{q})" for a in ("l", "un", "all", "dell", "dall", "nell", "sull") for q in ("'", "\u2019")]
+)
+# it: verbs that are also common elsewhere ("in uso", "non lo trovo", "Capisco, è un limite") count
+# only at the start of the last sentence, optionally after a time adverb
+_IT_AT_START = r"^(?:ora |adesso |poi |quindi |prima |intanto )?"
+
 LANGUAGES: dict[str, dict] = {
     # ---------------------------------------------------------------- ru
     "ru": {
@@ -115,8 +126,30 @@ LANGUAGES: dict[str, dict] = {
             "scrivo", "faccio", "verifico", "lancio", "eseguo", "correggo", "aggiorno",
             "genero", "compilo", "creo", "applico", "apro", "leggo",
             "sto scrivendo", "sto creando", "sto eseguendo",
+            # seen in real Italian stalls (Nemotron 3.5 Super VL): present, 1st person
+            "aggiungo", "modifico", "cerco", "procedo", "riprendo", "metto", "sistemo",
+            "rimuovo", "tolgo", "sostituisco", "installo", "inserisco", "provo", "sposto",
+            "rinomino", "guardo", "analizzo", "esamino", "devo", "vado a", "sto per",
+            r"sto \w+[ae]ndo",
+            # "fisso" is also an adjective ("prezzo fisso"): only the verb before an article
+            r"fisso (?:il|lo|la|i|gli|le|un|una)", r"fisso(?= (?:l|un)['\u2019])",
+            "estraggo", "riscrivo",
+            _IT_AT_START + "trovo", _IT_AT_START + "uso", _IT_AT_START + r"capisco(?= \w)",
+            # restarting and closing processes ("Prima chiudo il processo precedente.")
+            "chiudo", "riapro", "ricarico", "termino", "interrompo", "elimino", "copio", "pulisco",
+            "catturo", "ripeto", "rifaccio", "riprovo", "ricompilo", "rieseguo",
+            *[_IT_NOT_AFTER_ARTICLE + w for w in ("riavvio", "avvio", "rilancio", "controllo",
+                                                   "cancello", "scarico")],
+            # 1st person plural and future
+            "aggiungiamo", "modifichiamo", "correggiamo", "procediamo", "verifichiamo",
+            "controlliamo", "sistemiamo", "proviamo", "vediamo",
+            "aggiungerò", "modificherò", "correggerò", "farò", "scriverò", "creerò",
+            "eseguirò", "cercherò", "leggerò", "procederò", "verificherò", "controllerò",
+            "sistemerò", "proverò",
         ],
-        "user_directed": ["se ", "quando", "dimmi", "invia", "premi", "conferma",
+        # "se" only as an offer to the user: a bare "se" would also hide "verifico se compila"
+        "user_directed": ["se vuoi", "se preferisci", "se ti va", "se serve", "se mi dici",
+                          "se confermi", "quando", "dimmi", "invia", "premi", "conferma",
                           "aspetto", "aspettando", "avvisami"],
     },
     # ---------------------------------------------------------------- pl (бета)

@@ -17,6 +17,22 @@ def test_russian_answers_ignored(text):
     assert announces_action(text) is False
 
 
+@pytest.mark.parametrize("text", samples.IT_STALL)
+def test_italian_announcement_detected(text):
+    assert announces_action(text, ["it"]) is True
+    assert matched_language(text, ["it"]) == "it"
+
+
+@pytest.mark.parametrize("text", samples.IT_ANSWER)
+def test_italian_answers_ignored(text):
+    assert announces_action(text, ["it"]) is False
+
+
+def test_italian_check_with_se_is_still_an_announcement():
+    # "se" alone is not user-directed: only offers such as "se vuoi" are
+    assert announces_action("Ora verifico se il modulo compila.", ["it"]) is True
+
+
 @pytest.mark.parametrize("lang", sorted(samples.OTHER))
 def test_other_language_smoke(lang):
     stalls, answers = samples.OTHER[lang]

@@ -36,6 +36,51 @@ RU_ANSWER = [
     "Дальше: живой счётчик и правки из спора (пункты 6–10) — писать?",
 ]
 
+# it: replies that ended a turn with no tool call in a real Italian session (Nemotron 3.5 Super VL),
+# identifiers renamed. Every one announces the next step; the model's own typo "correggio" is kept.
+IT_STALL = [
+    "Trovati Python, pip e uv. Procedo con l'installazione di `example-mcp-server`.",
+    "Ora cerco dove si trova il Combobox nell'editor della finestra principale.",
+    "Ora la seconda modifica: esclusione per ID. Prima devo vedere la firma completa di `find_items` e come viene chiamata.",
+    "Non mi sono bloccato: stavo completando le modifiche. Riprendo ora con il nuovo campo nella `MainWindow`. Prima aggiungo la variabile `skip_ids`:",
+    "Aggiungo il campo per l'esclusione nella `MainWindow`, dopo la riga delle opzioni:",
+    "Ora leggo il resto di `_options` per vedere come vengono passati i parametri a `run_job`:",
+    "Ora modifico `_options` per restituire anche `skip_ids`:",
+    "Ora modifico `find_items` per accettare le aree escluse e filtrare quelle che si sovrappongono:",
+    "Devo aggiungere la funzione helper `_overlaps_any` e correggere la chiamata in `run_job`. Aggiungo la helper prima di `find_items`:",
+    "Ora correggio `run_job` per calcolare i rettangoli esclusi e passarli a `find_items`, e fisso il nome della funzione di filtro:",
+    "Ora fisso il nome della funzione di filtro dentro `find_items` (ho definito `_overlaps_any` ma chiamo `_in_areas`):",
+    "Ora verifico che tutto compili:",
+    "L'errore è che `x-icon` non è un'icona valida. Correggiamo: per \"None\" non metto icona (usa `icons.get(value)` che restituisce `None`).",
+    "`skip` è definito solo nel ramo `else`. Devo inizializzarlo prima.",
+    "Ora riavvio l'app per verificare l'icona `ban` sul pulsante None. Prima chiudo il processo precedente.",
+    "Processo chiuso. Riavvio l'app.",
+    "Controllo che il file sia stato scritto.",
+    "Ora aggiorno le altre firme: `load`, `save`, `parse`. Trovo tutte le chiamate.",
+    "Il bug è che `client` resta `None`. Estraggo la creazione in una funzione helper mockabile.",
+    "Riscrivo il test con due eventi distanti più di 1s, così restano separati.",
+    "I due eventi vengono fusi in uno solo. Capisco il valore reale di `timeout` e `retries`.",
+    "Uso chiavi diverse per i due eventi così `merge_events` li separa.",
+    "Il primo test passa. Il secondo: `end` vale 0.6, non 0.5. Fisso l'assert.",
+]
+
+# it: genuine short answers (the first two from the same session), plus offers and adjectives that
+# look like the new triggers.
+IT_ANSWER = [
+    "No, in questa chat il LaTeX non viene renderizzato: lo vedi come testo puro. Se vuoi vederlo reso come formula, posso generare un'immagine con Python. Altrimenti copia pure il codice in Overleaf o in un editor che lo supporti.",
+    "Aggiunta la riga di copyright nella barra di stato (`class App`, metodo `_build`). Verificato con `python -m py_compile app.py`: sintassi corretta. Non ho avviato l'interfaccia per un test visivo (il cambiamento è minimo e isolato).",
+    "Se vuoi, aggiungo anche i test.",
+    "Ho aggiunto il campo e modificato `find_items`: tutti i test passano.",
+    "Il canone mensile è fisso.",
+    "Procedo?",
+    "Dopo il riavvio l'icona `ban` compare sul pulsante None.",
+    "Il controllo è passato: nessun errore all'avvio.",
+    "Ho chiuso il processo; l'avvio ora è pulito.",
+    "Non trovo altri riferimenti al vecchio nome.",
+    "La porta 8080 è già in uso.",
+    "Capisco, è un limite noto del modello.",
+]
+
 OTHER = {
     "en": (
         ["All timings are closed. I will now write REPORT.md.",
