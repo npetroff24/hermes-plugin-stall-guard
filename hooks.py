@@ -143,6 +143,15 @@ class State:
 
 
 STATE = State()
+# Первый отказ хоста в инжекте — один WARNING на процесс: в debug он проходил незамеченным,
+# и второй шов молча не работал.
+_REFUSAL_WARNED = threading.Event()
+REFUSAL_WARNING = (
+    "stall-guard: the host refused the extra 'continue' turn, so stalls in turns that edited no "
+    "files will not be nudged. Usual cause on gateway/desktop sessions: the permission is missing. "
+    "Run: hermes config set plugins.entries.stall-guard.allow_gateway_injection true "
+    "(further refusals are logged at debug level)"
+)
 
 
 # --------------------------------------------------------------------------- seam 1
@@ -187,7 +196,8 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
                      platform: str = "", **_):
     """post_llm_call: инжект «продолжай» для ходов, куда pre_verify не достаёт.
 
-    Fail-open и молчаливый: если инжект запрещён или недоступен — просто ничего не делает.
+    Fail-open: если инжект запрещён или недоступен, ход не дожимается. О первом отказе хоста
+    говорит один WARNING с командой, которая даёт разрешение; дальше — debug.
     """
     try:
         ctx = ctx if ctx is not None else _CTX
@@ -229,6 +239,9 @@ def on_post_llm_call(ctx=None, *, assistant_response: str = "", user_message: st
                 "stall-guard: injected continue (lang=%s, chain=%d, session=%s, model=%s)",
                 matched_language(assistant_response, languages), depth, session_id or "?", model or "?",
             )
+        elif not _REFUSAL_WARNED.is_set():
+            _REFUSAL_WARNED.set()
+            logger.warning(REFUSAL_WARNING)
         else:
             logger.debug("stall-guard: host refused the injection (needs allow_gateway_injection)")
         return None

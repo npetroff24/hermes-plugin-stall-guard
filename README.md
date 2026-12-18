@@ -64,7 +64,11 @@ Both paths are bounded by `max_nudges`, and the plugin recognises its own nudge 
 ```bash
 hermes plugins install npetroff24/hermes-plugin-stall-guard
 hermes plugins enable stall-guard
+# gateway/desktop sessions: allow the second seam (see "How it nudges")
+hermes config set plugins.entries.stall-guard.allow_gateway_injection true
 ```
+
+Without the last line, Hermes refuses the extra "continue" turn on gateway/desktop sessions, so only stalls in turns that edited files get nudged. The plugin then logs one `WARNING` with this command. In Hermes 1.0.x the classic CLI also runs through a local gateway and needs it too.
 
 To check it fired, look for `stall-guard: narrated next step with no tool call` in `~/.hermes/logs/agent.log`.
 

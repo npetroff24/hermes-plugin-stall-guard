@@ -24,6 +24,7 @@ class FakeCtx:
 def _fresh(tmp_path):
     hooks.STATE.clear()
     hooks.STATE.fired = 0
+    hooks._REFUSAL_WARNED.clear()
     yield
     hooks.init(None)
 
@@ -139,6 +140,18 @@ def test_post_llm_call_survives_host_refusal():
     hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="x",
                            conversation_history=_history(), session_id="A")
     assert hooks.STATE.chain(hooks.State.key("A")) == 0
+
+
+def test_host_refusal_warns_once_with_the_command(caplog):
+    """Отказ хоста раньше уходил в debug, и дожатие молча не работало: первый — WARNING с командой."""
+    ctx = FakeCtx(inject_ok=False)
+    hooks.init(ctx)
+    for session in ("A", "B"):
+        hooks.on_post_llm_call(assistant_response=samples.RU_STALL[0], user_message="x",
+                               conversation_history=_history(), session_id=session)
+    warnings = [r for r in caplog.records if r.levelname == "WARNING" and r.name == hooks.logger.name]
+    assert len(warnings) == 1
+    assert "allow_gateway_injection true" in warnings[0].getMessage()
 
 
 # ---------------------------------------------------------------- замечания ревью PR #166911
